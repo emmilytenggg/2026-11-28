@@ -1,0 +1,1362 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>非洲旅遊小測驗</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+  /* 版面概念：一整個畫面就是一座浮在水上的小鎮模型，介面像貼在模型上的標籤 */
+  :root {
+    --water: #bfe6ee;  /* 背景與水的淡藍色 */
+  }
+  /* 整頁鋪滿、不捲動 */
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--water); color-scheme: light; }
+  /* 3D 畫布與介面畫布都固定鋪滿 */
+  canvas { position: fixed; inset: 0; display: block; }
+  /* p5.js 介面畫布在最上層，接收點擊與觸控 */
+  #hud canvas { z-index: 2; touch-action: none; }
+
+  /* ===== 測驗介面 ===== */
+  .ui { position: fixed; z-index: 5; font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; color: #26262c; }
+  #top { left: 16px; top: 16px; background: rgba(255,255,255,.94); border-radius: 16px; padding: 12px 16px; box-shadow: 0 6px 18px rgba(38,38,44,.12); }
+  #top h1 { font-size: 19px; font-weight: 900; margin: 0 0 2px; }
+  #top small { color: #6b6b75; font-size: 13px; }
+  #dots { display: flex; gap: 6px; margin-top: 8px; }
+  #dots span { width: 24px; height: 24px; border-radius: 50%; background: #e4e0d8; color: #9a958b; font: 700 12px/24px sans-serif; text-align: center; }
+  #dots span.ok { background: #5fae6e; color: #fff; }
+  #dots span.bad { background: #d9483b; color: #fff; }
+  #helpBtn { right: 16px; top: 16px; border: 0; border-radius: 999px; background: #f2c230; color: #26262c; font-weight: 900; font-size: 15px; padding: 10px 18px; cursor: pointer; box-shadow: 0 4px 0 #c99b17, 0 8px 18px rgba(38,38,44,.15); }
+  #helpBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #c99b17; }
+  #near { left: 50%; bottom: 16px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); background: #fff; border-radius: 18px; padding: 14px 18px; box-shadow: 0 10px 30px rgba(38,38,44,.18); display: none; border-top: 6px solid #f2c230; }
+  #near .who { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  #near .av, .hcard .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; flex: none; }
+  #near b { font-size: 17px; } #near em, .hcard em { font-style: normal; font-size: 12px; color: #fff; background: #26262c; border-radius: 999px; padding: 2px 9px; }
+  #near ul, .hcard ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.65; color: #44444c; }
+  #tipline { left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 13px; color: rgba(38,38,44,.7); white-space: nowrap; pointer-events: none; }
+  .mask { position: fixed; inset: 0; z-index: 9; background: rgba(38,38,44,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .mask.on { display: flex; }
+  .card { background: #fff; border-radius: 22px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 22px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .card .tag { display: inline-block; background: #e8743b; color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 700; }
+  .card h2 { font-size: 20px; line-height: 1.5; margin: 10px 0 14px; }
+  .opt { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; border: 2px solid #ebe6dc; background: #faf8f4; border-radius: 14px; padding: 11px 14px; margin-bottom: 9px; font: 500 15px/1.5 inherit; font-family: inherit; color: #26262c; cursor: pointer; }
+  .opt:hover { border-color: #e8743b; }
+  .opt i { font-style: normal; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #26262c; color: #fff; font-size: 13px; display: grid; place-items: center; margin-top: 1px; }
+  .opt.ok { border-color: #5fae6e; background: #eef8f0; } .opt.ok i { background: #5fae6e; }
+  .opt.bad { border-color: #d9483b; background: #fdf0ee; } .opt.bad i { background: #d9483b; }
+  .opt:disabled { cursor: default; }
+  .fb { border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.65; margin-top: 6px; display: none; }
+  .fb.ok { display: block; background: #eef8f0; } .fb.bad { display: block; background: #fff6e0; }
+  .btn { margin-top: 14px; border: 0; border-radius: 12px; background: #26262c; color: #fff; font: 700 15px inherit; font-family: inherit; padding: 11px 20px; cursor: pointer; }
+  .btn.alt { background: #f1eee8; color: #26262c; margin-left: 8px; }
+  .hcard { display: flex; gap: 12px; border: 2px solid #f1eee8; border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+  .hcard .go { margin-left: auto; align-self: center; flex: none; border: 0; border-radius: 10px; background: #f2c230; font: 700 13px inherit; font-family: inherit; padding: 8px 12px; cursor: pointer; }
+  .hcard b { font-size: 16px; } .hcard small { color: #7b7b86; display: block; font-size: 12px; }
+  .row { display: flex; justify-content: space-between; border-bottom: 1px solid #f1eee8; padding: 8px 0; font-size: 14px; }
+  .big { font-size: 44px; font-weight: 900; color: #e8743b; margin: 4px 0; }
+  .keys { font-size: 13px; color: #6b6b75; line-height: 1.9; background: #f7f5f0; border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+  @media (max-width: 600px) { #tipline { display: none; } #top h1 { font-size: 16px; } }
+</style>
+
+<!-- p5.js：介面、鍵盤、滑鼠 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<!-- 告訴瀏覽器 three 模組的位置 -->
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+
+<div id="hud"></div>
+<div class="ui" id="top"><h1>非洲旅遊小測驗</h1><small id="stat">答題 0 / 6　第一次就答對 0 題</small><div id="dots"></div></div>
+<button class="ui" id="helpBtn">💡 HELP 提示角色</button>
+<div class="ui" id="near"></div>
+<div class="ui" id="tipline">走進橘色圓圈就會出題　靠近頭上有「?」的人可以拿提示　H：提示角色　拖曳旋轉　滾輪縮放　Q E 轉場景</div>
+<div class="mask ui" id="mQuiz"><div class="card" id="quizCard"></div></div>
+<div class="mask ui" id="mHelp"><div class="card" id="helpCard"></div></div>
+<div class="mask ui on" id="mIntro"><div class="card">
+  <span class="tag">AI 指令改作品｜複習測驗</span>
+  <h2>歡迎來到島嶼小鎮！<br>走遍六個地點，回答六個題目。</h2>
+  <div style="font-size:15px;line-height:1.8">
+  🟠 <b>走進橘色圓圈</b>就會出現一題（綠色＝答對、紅色＝再去試一次）<br>
+  💡 頭上有<b>黃色「?」</b>的人是<b>提示角色</b>，靠近他們就會說重點<br>
+  📋 不知道去哪裡？按右上角 <b>HELP</b> 或 <b>H 鍵</b>，可以請他們帶路<br>
+  🏆 全部答對就完成，計分以<b>第一次作答</b>為準</div>
+  <div class="keys">方向鍵 / WASD 移動　點地面走過去　左鍵拖曳旋轉<br>滾輪或 + − 縮放　Q / E 轉場景　R 重設角度　選項也可以按 1～4</div>
+  <button class="btn" id="startBtn">開始測驗</button></div></div>
+<div class="mask ui" id="mEnd"><div class="card" id="endCard"></div></div>
+
+<script type="module">
+// =====================================================================
+// 島嶼小鎮漫遊
+// three.js：用基本幾何形狀（方塊、圓柱、球）拼出低多邊形小鎮與公仔
+// p5.js   ：讀鍵盤與滑鼠、畫標籤與集章介面
+// =====================================================================
+import * as THREE from 'three';                                  // 匯入 three.js
+
+// ---------------- 調色盤（整座小鎮只用這幾個顏色） ----------------
+const C = {
+  sky: 0xbfe6ee,      // 背景
+  water: 0x8fd3e0,    // 水面
+  side: 0xb9ae9d,     // 平台側面
+  dark: 0x4b4b55,     // 橋面、輪胎、燈柱
+  orange: 0xe8743b,   // 重點色：巴士、屋頂、標記
+  yellow: 0xf2c230,   // 欄杆、安全帽
+  white: 0xf7f4ee,    // 白線、柵欄
+  trunk: 0x8b6a4e,    // 樹幹
+  leaves: [0x9cc77a, 0x86b86a, 0xb3d68f], // 三種樹葉綠
+};
+const hex = n => '#' + n.toString(16).padStart(6, '0');        // 數字顏色轉成 CSS 色碼
+
+// ---------------- three.js 基本設定 ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });   // 建立繪圖器
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));           // 最多 2 倍解析度
+renderer.setSize(innerWidth, innerHeight);                      // 鋪滿視窗
+renderer.shadowMap.enabled = true;                               // 開啟陰影
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;                // 柔和陰影
+document.body.appendChild(renderer.domElement);                  // 放進網頁
+
+const scene = new THREE.Scene();                                 // 建立場景
+scene.background = new THREE.Color(C.sky);                       // 背景色
+
+// 正交攝影機：沒有近大遠小，看起來像桌上的模型
+let viewSize = 26;                                               // 畫面上下可以看到幾個單位
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 300);
+const CAM_DIST = 52;                                             // 攝影機離目標的距離
+const YAW0 = Math.PI / 4, PITCH0 = Math.atan(1 / Math.SQRT2);    // 預設：右上方 45°、俯角約 35°
+let camYaw = YAW0, camPitch = PITCH0;                            // 目前的水平角度、俯角
+let yawTarget = YAW0, pitchTarget = PITCH0;                      // 想要轉到的角度（平滑靠近）
+let zoomTarget = 26;                                             // 想要縮放到的大小
+const PITCH_MIN = 20 * Math.PI / 180, PITCH_MAX = 70 * Math.PI / 180; // 俯角範圍 20°～70°
+function fitCamera() {                                           // 依視窗比例調整可視範圍
+  const a = innerWidth / innerHeight;                            // 長寬比
+  const v = Math.max(viewSize, viewSize * 0.75 / a);             // 手機直立時拉遠一點，左右才看得到東西
+  camera.left = -v * a / 2; camera.right = v * a / 2;            // 左右範圍
+  camera.top = v / 2; camera.bottom = -v / 2;                    // 上下範圍
+  camera.updateProjectionMatrix();                               // 套用設定
+}
+fitCamera();                                                     // 先設定一次
+
+// ---------------- 燈光 ----------------
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9fbfa0, 1.5));   // 天空光
+const sun = new THREE.DirectionalLight(0xfff2dd, 1.7);           // 太陽光（微暖）
+sun.castShadow = true;                                           // 產生陰影
+sun.shadow.mapSize.set(2048, 2048);                              // 陰影解析度
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 100 }); // 陰影範圍
+sun.shadow.bias = -0.0005;                                       // 避免陰影條紋
+scene.add(sun, sun.target);                                      // 太陽與它照射的目標都要加入
+
+// ---------------- 小工具 ----------------
+const matCache = {};                                             // 材質快取，同顏色共用一個材質
+const mat = (color) => matCache[color] ??= new THREE.MeshLambertMaterial({ color, flatShading: true });
+// 建立一個方塊並放到指定位置
+function box(w, h, d, color, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color)); // 方塊
+  m.position.set(x, y, z);                                       // 位置
+  m.castShadow = m.receiveShadow = true;                         // 陰影
+  parent.add(m);                                                 // 加入父層
+  return m;                                                      // 回傳以便再調整
+}
+// 建立一個圓柱
+function cyl(rt, rb, h, color, x, y, z, parent = scene, seg = 8) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color)); // 圓柱
+  m.position.set(x, y, z);                                       // 位置
+  m.castShadow = m.receiveShadow = true;                         // 陰影
+  parent.add(m);                                                 // 加入
+  return m;
+}
+// 建立一顆球
+function ball(r, color, x, y, z, parent = scene, detail = 1) {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, detail), mat(color)); // 低多邊形球
+  m.position.set(x, y, z);                                       // 位置
+  m.castShadow = m.receiveShadow = true;                         // 陰影
+  parent.add(m);
+  return m;
+}
+// 用小畫布畫出花紋，再變成可重複的貼圖
+function canvasTex(draw, rx, ry) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; // 128×128 畫布
+  draw(c.getContext('2d'));                                      // 呼叫繪圖函式
+  const t = new THREE.CanvasTexture(c);                          // 轉成貼圖
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;                      // 可重複
+  t.repeat.set(rx, ry);                                          // 重複次數
+  t.colorSpace = THREE.SRGBColorSpace;                           // 正確色彩
+  t.anisotropy = 4;                                              // 斜看時比較清楚
+  return t;
+}
+
+// ---------------- 可以走的範圍與障礙物 ----------------
+const walkRects = [];                                            // 可以走的長方形（平台、橋）
+const blockRects = [];                                           // 不能穿過的長方形（巴士、建築）
+const blockCircles = [];                                         // 不能穿過的圓形（樹、燈柱）
+function walkable(x, z) {                                        // 這個點在不在可走範圍內
+  return walkRects.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+}
+function isFree(x, z, r = 0.35) {                                // 這個點能不能站
+  if (!walkable(x, z)) return false;                             // 掉到水裡不行
+  if (blockCircles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false; // 撞到圓形障礙
+  return !blockRects.some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r); // 撞到長方形障礙
+}
+
+// ---------------- 水面 ----------------
+const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: C.water }));
+water.rotation.x = -Math.PI / 2;                                 // 躺平
+water.position.y = -1.1;                                         // 比平台低
+water.receiveShadow = true;                                      // 平台的影子落在水上
+scene.add(water);
+const ripples = [];                                              // 水面上漂動的白色波紋
+for (let i = 0; i < 40; i++) {
+  const r = box(1.5 + Math.random() * 2, 0.02, 0.12, 0xd8f1f5, (Math.random() - 0.5) * 90, -1.05, (Math.random() - 0.5) * 90);
+  r.castShadow = false;                                          // 波紋不需要陰影
+  r.userData.phase = Math.random() * 6;                          // 每條波紋的節奏不同
+  ripples.push(r);
+}
+
+// ---------------- 地面花紋 ----------------
+const TOPS = {
+  tile: (w, d) => canvasTex(g => {                               // 灰米色地磚
+    g.fillStyle = '#d9d2c5'; g.fillRect(0, 0, 128, 128);         // 底色
+    g.strokeStyle = '#c4bba9'; g.lineWidth = 4;                  // 磚縫
+    g.strokeRect(0, 0, 128, 128); g.strokeRect(0, 0, 64, 64); g.strokeRect(64, 64, 64, 64); // 2×2 塊
+  }, w / 2, d / 2),
+  grass: (w, d) => canvasTex(g => {                              // 馬達加斯加紅土與乾草地
+    g.fillStyle = '#c87345'; g.fillRect(0, 0, 128, 128);         // 曬乾的紅橙色土壤
+    g.fillStyle = '#a85d38';
+    for (let i = 0; i < 35; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 3 + Math.random() * 5, 2);
+    g.fillStyle = '#d8935e';
+    for (let i = 0; i < 18; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 6, 2);
+    g.fillStyle = '#9aaf63';                                     // 少量乾黃色草叢
+    for (let i = 0; i < 22; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 2, 7);
+  }, w / 3, d / 3),
+  savanna: (w, d) => canvasTex(g => {
+    g.fillStyle = '#b7a765'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#87934f';
+    for (let i = 0; i < 420; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2, 3 + Math.random() * 7);
+    g.fillStyle = '#d7c47b';
+    for (let i = 0; i < 170; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2 + Math.random() * 4);
+  }, w / 3, d / 3),
+  deck: (w, d) => canvasTex(g => {                               // 木棧道
+    g.fillStyle = '#d1ab82'; g.fillRect(0, 0, 128, 128);         // 木頭色
+    g.fillStyle = '#b8916a';                                     // 木板縫
+    for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 3);
+  }, w / 2, d / 2),
+  desert: (w, d) => canvasTex(g => {
+    g.fillStyle = '#e1bd50'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#c89c35';
+    for (let i = 0; i < 260; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 5, 1 + Math.random() * 2);
+    g.fillStyle = '#f4d875';
+    for (let i = 0; i < 150; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 2, 1);
+  }, w / 3, d / 3),
+  falls: (w, d) => canvasTex(g => {
+    g.fillStyle = '#758b72'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#596d5c';
+    for (let i = 0; i < 260; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 5, 2 + Math.random() * 4);
+    g.fillStyle = '#8da17c';
+    for (let i = 0; i < 180; i++) g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
+  }, w / 3, d / 3),
+  runway: (w, d) => canvasTex(g => {
+    g.fillStyle = '#545b61'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#e8e4d7';
+    for (let y = 12; y < 128; y += 28) g.fillRect(61, y, 6, 15);
+    g.fillStyle = '#e5b846';
+    g.fillRect(10, 0, 3, 128); g.fillRect(115, 0, 3, 128);
+  }, w / 3, d / 3),
+  pickup: (w, d) => canvasTex(g => {
+    g.fillStyle = '#687177'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#e8e4d7';
+    for (let y = 8; y < 128; y += 24) g.fillRect(13, y, 4, 12);
+    g.fillStyle = '#efc34d';
+    g.fillRect(3, 0, 4, 128); g.fillRect(121, 0, 4, 128);
+  }, w / 3, d / 3),
+  sand: (w, d) => canvasTex(g => {                               // 校園的淺色鋪面
+    g.fillStyle = '#ece3cf'; g.fillRect(0, 0, 128, 128);         // 底色
+    g.strokeStyle = '#ddd2b9'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128); // 淡淡格線
+  }, w / 3, d / 3),
+};
+// 黃黑相間的警示條
+const stripeTex = (len) => canvasTex(g => {
+  g.fillStyle = '#f2c230'; g.fillRect(0, 0, 128, 128);           // 黃色底
+  g.fillStyle = '#2f2f36';                                       // 黑色斜條
+  for (let x = -128; x < 256; x += 64) { g.beginPath(); g.moveTo(x, 128); g.lineTo(x + 32, 128); g.lineTo(x + 96, 0); g.lineTo(x + 64, 0); g.fill(); }
+}, len / 1.2, 1);
+
+// ---------------- 平台（浮在水上的區塊） ----------------
+const platforms = [
+  { no: '03', name: '國際機場', x: 0, z: 0, w: 16, d: 14, top: 'runway' },
+  { no: '08', name: '公園', x: -21, z: 1,   w: 14, d: 14, top: 'grass' },
+  { no: '05', name: '維多利亞瀑布', x: 1, z: -19, w: 16, d: 10, top: 'falls' },
+  { no: '15', name: '埃及金字塔', x: 20, z: -2, w: 12, d: 16, top: 'desert' },
+  { no: '06', name: '非洲大草原', x: 0, z: 19, w: 14, d: 10, top: 'savanna' },
+];
+platforms.forEach(p => {
+  box(p.w, 1.2, p.d, C.side, p.x, -0.6, p.z);                    // 平台的厚度
+  const top = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.06, p.d), new THREE.MeshLambertMaterial({ map: TOPS[p.top](p.w, p.d) }));
+  top.position.set(p.x, 0.03, p.z);                              // 鋪在平台上面
+  top.receiveShadow = true;                                      // 接收陰影
+  scene.add(top);
+  const sm = new THREE.MeshLambertMaterial({ map: stripeTex(p.w) }); // 前側警示條
+  const s1 = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.35, 0.03), sm);
+  s1.position.set(p.x, -0.3, p.z + p.d / 2 + 0.02); scene.add(s1); // 貼在 +z 那一面
+  const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.35, p.d), new THREE.MeshLambertMaterial({ map: stripeTex(p.d) }));
+  s2.position.set(p.x + p.w / 2 + 0.02, -0.3, p.z); scene.add(s2); // 貼在 +x 那一面
+  walkRects.push({ x0: p.x - p.w / 2 + 0.4, x1: p.x + p.w / 2 - 0.4, z0: p.z - p.d / 2 + 0.4, z1: p.z + p.d / 2 - 0.4 }); // 可走範圍
+});
+
+// ---------------- 橋 ----------------
+function bridge(cx, cz, len, alongX) {
+  const g = new THREE.Group();                                   // 整座橋是一個群組
+  g.position.set(cx, 0, cz);                                     // 橋的中心
+  if (!alongX) g.rotation.y = Math.PI / 2;                       // 南北向的橋要轉 90 度
+  box(len, 0.2, 2.2, C.dark, 0, -0.02, 0, g);                    // 橋面
+  for (let i = -len / 2 + 0.25; i < len / 2; i += 0.5) box(0.08, 0.01, 2.2, 0x63636e, i, 0.085, 0, g); // 木板縫
+  for (const s of [-1, 1]) {                                     // 左右兩側欄杆
+    box(len, 0.1, 0.1, C.yellow, 0, 0.9, s * 1.05, g);           // 扶手
+    for (let i = -len / 2 + 0.3; i <= len / 2 - 0.2; i += 1.1) box(0.1, 0.9, 0.1, C.yellow, i, 0.45, s * 1.05, g); // 欄杆柱
+    cyl(0.15, 0.15, 1.2, C.side, 0, -0.7, s * 0.9, g);           // 橋墩
+  }
+  scene.add(g);
+  walkRects.push(alongX                                          // 橋面可以走
+    ? { x0: cx - len / 2, x1: cx + len / 2, z0: cz - 0.85, z1: cz + 0.85 }
+    : { x0: cx - 0.85, x1: cx + 0.85, z0: cz - len / 2, z1: cz + len / 2 });
+}
+bridge(-11, 2, 7.2, true);                                       // 交通 ↔ 公園
+bridge(2, -10.5, 8, false);                                      // 交通 ↔ 學校
+bridge(11, -1, 7.2, true);                                       // 交通 ↔ 埃及金字塔
+bridge(4, 10.5, 8, false);                                       // 交通 ↔ 非洲大草原
+
+// ---------------- 道具 ----------------
+function tree(x, z, s = 1) {                                     // 圓球狀的低多邊形樹
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); // 位置與大小
+  cyl(0.14, 0.2, 1.2, C.trunk, 0, 0.6, 0, g, 6);                 // 樹幹
+  const pick = () => C.leaves[Math.floor(Math.random() * 3)];    // 隨機挑一種綠
+  ball(0.8, pick(), 0, 1.7, 0, g);                               // 主樹冠
+  ball(0.55, pick(), 0.45, 1.45, 0.25, g);                       // 旁邊小樹冠
+  ball(0.5, pick(), -0.35, 1.55, -0.3, g);                       // 另一邊小樹冠
+  g.rotation.y = Math.random() * 6;                              // 每棵樹轉個方向
+  scene.add(g);
+  blockCircles.push({ x, z, r: 0.35 * s });                      // 樹幹擋路
+}
+function sakura(x, z, s = 1) {                                   // 馬達加斯加猴麵包樹（原櫻花樹的位置）
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s);
+  const trunk = 0x9a7658;
+  cyl(0.58, 0.82, 2.35, trunk, 0, 1.18, 0, g, 10);             // 粗壯膨大的樹幹
+  cyl(0.14, 0.32, 1.25, trunk, -0.18, 2.55, 0, g, 8).rotation.z = 0.25;
+  cyl(0.14, 0.32, 1.25, trunk, 0.18, 2.55, 0, g, 8).rotation.z = -0.25;
+  cyl(0.12, 0.25, 1.05, trunk, 0, 2.8, 0.15, g, 8).rotation.x = -0.35;
+  const canopy = [0x748b42, 0x879f4f, 0x66783a];
+  ball(0.82, canopy[0], -0.45, 3.35, 0, g); ball(0.78, canopy[1], 0.45, 3.38, 0.05, g);
+  ball(0.65, canopy[2], 0, 3.62, -0.22, g); ball(0.58, canopy[0], -0.1, 3.48, 0.48, g);
+  g.rotation.y = Math.random() * 6; scene.add(g);
+  blockCircles.push({ x, z, r: 0.55 * s });                      // 粗樹幹會擋路
+}
+function pine(x, z, s = 1) {                                     // 松樹：三層圓錐
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s);
+  cyl(0.12, 0.16, 0.8, C.trunk, 0, 0.4, 0, g, 6);                // 樹幹
+  [[0.95, 1.0, 1.05], [0.75, 0.9, 1.65], [0.5, 0.8, 2.2]].forEach(([r, h, y], i) =>
+    cyl(0.02, r, h, [0x5f9a5a, 0x6fae66, 0x82bf74][i], 0, y, 0, g, 7)); // 由下往上越來越小
+  scene.add(g);
+  blockCircles.push({ x, z, r: 0.35 * s });
+}
+function bush(x, z, color) {                                     // 小花叢
+  ball(0.35, C.leaves[0], x, 0.25, z, scene, 0);                 // 綠色底
+  ball(0.12, color, x + 0.15, 0.55, z + 0.1, scene, 0);          // 花
+  ball(0.1, color, x - 0.15, 0.5, z - 0.05, scene, 0);           // 花
+}
+function bench(x, z, rotY = 0) {                                 // 長椅
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY;
+  box(1.6, 0.1, 0.5, 0xb07d52, 0, 0.45, 0, g);                   // 椅面
+  box(1.6, 0.4, 0.08, 0xb07d52, 0, 0.75, -0.22, g);              // 椅背
+  for (const s of [-0.65, 0.65]) box(0.08, 0.45, 0.45, C.dark, s, 0.22, 0, g); // 椅腳
+  scene.add(g);
+}
+const lampHeads = [];                                            // 路燈燈頭（晚上會亮可以延伸）
+function lamp(x, z) {                                            // 路燈
+  cyl(0.06, 0.08, 2.4, C.dark, x, 1.2, z, scene, 6);             // 燈柱
+  lampHeads.push(box(0.35, 0.2, 0.35, 0xfff1b8, x, 2.45, z));    // 燈頭
+  blockCircles.push({ x, z, r: 0.15 });                          // 燈柱擋路
+}
+function cone(x, z) {                                            // 三角錐
+  cyl(0.02, 0.22, 0.6, C.orange, x, 0.3, z, scene, 8);           // 錐身
+  cyl(0.13, 0.15, 0.08, C.white, x, 0.33, z, scene, 8);          // 白色反光條
+}
+function bike(color) {                                           // 腳踏車（回傳群組，方便給騎士用）
+  const g = new THREE.Group();
+  for (const s of [-0.55, 0.55]) {                               // 前後輪
+    const w = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 6, 16), mat(C.dark)); // 輪胎
+    w.position.set(0, 0.36, s); w.rotation.y = Math.PI / 2; w.castShadow = true; g.add(w);
+  }
+  box(0.06, 0.06, 1.1, color, 0, 0.62, 0, g);                    // 車架橫桿
+  box(0.06, 0.45, 0.06, color, 0, 0.6, -0.15, g);                // 座管
+  box(0.2, 0.06, 0.3, 0x333333, 0, 0.84, -0.15, g);              // 座墊
+  box(0.5, 0.05, 0.05, C.dark, 0, 0.95, 0.5, g);                 // 把手
+  box(0.05, 0.4, 0.05, color, 0, 0.75, 0.5, g);                  // 前叉
+  return g;
+}
+function bus(x, z) {                                             // 巴士
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  box(5, 1.9, 2.1, C.orange, 0, 1.25, 0, g);                     // 車身
+  box(5.05, 0.2, 2.15, C.white, 0, 2.25, 0, g);                  // 車頂白邊
+  for (let i = -1.8; i <= 1.8; i += 0.9) box(0.7, 0.6, 2.15, 0x9fd1e0, i, 1.55, 0, g); // 車窗
+  box(0.05, 0.7, 1.6, 0x9fd1e0, 2.5, 1.5, 0, g);                 // 擋風玻璃
+  for (const wx of [-1.6, 1.6]) for (const wz of [-1, 1]) {      // 四個輪子
+    const w = cyl(0.42, 0.42, 0.3, C.dark, wx, 0.42, wz, g, 12); w.rotation.x = Math.PI / 2;
+  }
+  scene.add(g);
+  blockRects.push({ x0: x - 2.5, x1: x + 2.5, z0: z - 1.05, z1: z + 1.05 }); // 巴士擋路
+}
+
+// ---- 交通區 ----
+// ---- 開普敦國際機場 ----
+const tableMountainProfile = new THREE.Shape();
+tableMountainProfile.moveTo(-5.2, 0);
+tableMountainProfile.lineTo(-4.1, 1.15);
+tableMountainProfile.lineTo(-3.0, 2.15);
+tableMountainProfile.lineTo(-2.2, 2.42);
+tableMountainProfile.lineTo(2.0, 2.42);
+tableMountainProfile.lineTo(3.25, 2.12);
+tableMountainProfile.lineTo(4.35, 1.1);
+tableMountainProfile.lineTo(5.2, 0);
+tableMountainProfile.closePath();
+const tableMountain = new THREE.Mesh(
+  new THREE.ExtrudeGeometry(tableMountainProfile, { depth: 0.72, bevelEnabled: false }),
+  [new THREE.MeshLambertMaterial({ color: 0x596f62, flatShading: true }), new THREE.MeshLambertMaterial({ color: 0x85916f, flatShading: true })],
+);
+tableMountain.position.set(0, 0.25, -7.78);
+tableMountain.castShadow = true;
+scene.add(tableMountain);
+box(4.35, 0.12, 0.8, 0x929978, 0, 2.61, -7.4);
+const terminal = new THREE.Group(); terminal.position.set(0, 0, -5.45);
+box(10.5, 2.05, 1.5, 0xd8dfe1, 0, 1.05, 0, terminal);
+box(10.9, 0.2, 1.75, 0x4c555b, 0, 2.15, 0, terminal);
+box(9.8, 1.12, 0.045, 0x61b6cb, 0, 1.1, 0.77, terminal);
+box(1.2, 1.35, 0.06, 0x41535c, 0, 0.72, 0.81, terminal);
+for (let x = -4.2; x <= 4.2; x += 1.4) box(0.07, 1.2, 0.07, 0xe7ece8, x, 1.1, 0.82, terminal);
+scene.add(terminal);
+blockRects.push({ x0: -5.3, x1: 5.3, z0: -6.4, z1: -4.45 });
+
+function makeAirportPlane(x, z, scale, accent) {
+  const plane = new THREE.Group();
+  ball(0.38, 0xf4f3ed, 0, 1.18, 0, plane).scale.set(0.82, 0.8, 3.15);
+  const nose = cyl(0.015, 0.31, 0.68, 0xf4f3ed, 0, 1.18, 2.25, plane, 8); nose.rotation.x = Math.PI / 2;
+  box(4.7, 0.11, 0.86, 0xe8e8e3, 0, 1.0, 0.08, plane);
+  box(1.75, 0.09, 0.42, 0xe8e8e3, 0, 1.32, -2.25, plane);
+  box(0.14, 0.78, 0.62, accent, 0, 1.58, -2.5, plane);
+  for (const side of [-1, 1]) {
+    const engine = cyl(0.17, 0.2, 0.9, 0x929ca2, side * 1.12, 0.82, 0.1, plane, 8); engine.rotation.x = Math.PI / 2;
+    for (let z = -1.5; z <= 1.5; z += 0.48) box(0.035, 0.085, 0.11, 0x56a7c4, side * 0.29, 1.32, z, plane);
+  }
+  box(0.5, 0.17, 0.2, 0x5daac1, 0, 1.42, 1.73, plane);
+  box(1.1, 0.12, 0.16, accent, 0, 0.73, -0.5, plane);
+  plane.position.set(x, 0.06, z); plane.scale.setScalar(scale); scene.add(plane);
+  blockRects.push({ x0: x - 1.4 * scale, x1: x + 1.4 * scale, z0: z - 2.8 * scale, z1: z + 2.8 * scale });
+  return plane;
+}
+const airportPlanes = [makeAirportPlane(-3.8, -0.8, 0.56, 0x1e6a8a), makeAirportPlane(3.6, 2.1, 0.52, 0xe58b39)];
+for (let z = -3.2; z <= 3.5; z += 1.2) box(0.09, 0.012, 0.48, 0xf4f0e2, 0, 0.065, z);
+box(3.25, 0.035, 7.3, 0x606a70, 5.75, 0.072, -0.25);
+box(0.1, 0.025, 7.1, 0xe9bd45, 4.05, 0.1, -0.25);
+box(0.1, 0.025, 7.1, 0xe9bd45, 7.45, 0.1, -0.25);
+for (let z = -3.45; z <= 2.55; z += 1.5) {
+  box(2.75, 0.025, 0.07, 0xf1eee2, 5.75, 0.105, z);
+}
+box(2.7, 0.035, 0.14, 0xe5b846, 5.75, 0.11, 3.25);
+for (const x of [-7, 7]) for (const z of [-5.4, 5.2]) {
+  box(0.13, 0.5, 0.13, 0x58646a, x, 0.28, z);
+  box(0.08, 0.18, 0.08, 0xf0cd69, x, 0.6, z);
+}
+
+// ---- 公園區 ----
+const court = box(8, 0.05, 5, 0xb56b45, -21, 0.07, 1);           // 紅土空地取代綠色球場
+court.castShadow = false;
+box(8, 0.025, 0.16, 0xd48a52, -21, 0.11, -1.35);                 // 輕微的土路邊界
+box(8, 0.025, 0.16, 0xd48a52, -21, 0.11, 3.35);
+box(0.16, 0.025, 4.7, 0xa95d3b, -21, 0.11, 1);                   // 紅土中央車道痕跡
+for (let i = 0; i < 18; i++) {
+  const px = -25 + Math.random() * 8, pz = -1.2 + Math.random() * 4.4;
+  box(0.06 + Math.random() * 0.12, 0.01, 0.06 + Math.random() * 0.12, 0x7e5b3d, px, 0.115, pz);
+}
+[[-26.5, -4.5], [-26.6, 6.6], [-15.6, -4.6], [-23.5, -4.9], [-18.2, 6.9], [-26.8, 1.5], [-15.5, 7]].forEach(([x, z]) => sakura(x, z, 0.85 + Math.random() * 0.4)); // 馬達加斯加猴麵包樹
+bench(-21, 6.4, Math.PI); bench(-21, -4.6);                      // 長椅
+[[-24.5, 6.8, 0x8fa35d], [-17, -5, 0xb7a55a], [-27, -1.8, 0x7a944d], [-15.4, 3.5, 0x9aaf63]].forEach(([x, z, c]) => bush(x, z, c)); //乾草叢
+
+// ---- 維多利亞瀑布 ----
+box(12, 0.16, 2.2, 0x369bb7, 1, 4.55, -22.35);
+for (const [x, w, h, color] of [[-5.5, 2.2, 4.8, 0x62584a], [7.4, 2.5, 5.1, 0x514d43]]) {
+  box(w, h, 2.2, color, x, h / 2, -22.1);
+  box(w * 0.82, 0.16, 2.0, 0x64745b, x, h + 0.08, -22.1);
+}
+box(9.4, 4.2, 0.12, 0x329bb8, 1, 2.2, -21.0);
+const waterfallStreams = [];
+for (let i = 0; i < 26; i++) {
+  const height = 0.45 + Math.random() * 1.35;
+  const stream = box(0.08 + Math.random() * 0.16, height, 0.045, i % 4 ? 0x76d7e5 : 0xe7fbf7,
+    -3.1 + Math.random() * 8.2, 0.5 + Math.random() * 3.6, -20.88);
+  waterfallStreams.push({ mesh: stream, height, speed: 1.6 + Math.random() * 2.5 });
+}
+box(10, 0.18, 1.5, 0x42a9be, 1, 0.13, -19.8);
+for (let i = 0; i < 14; i++) {
+  const mist = ball(0.22 + Math.random() * 0.34, 0xdff5f4, -3.6 + Math.random() * 9.2,
+    0.2 + Math.random() * 2.7, -19.65 + Math.random() * 0.5, scene, 0);
+  mist.material = new THREE.MeshLambertMaterial({ color: 0xe2f7f5, transparent: true, opacity: 0.28 });
+  mist.userData.phase = Math.random() * Math.PI * 2;
+  waterfallStreams.push({ mist, speed: 0.2 + Math.random() * 0.35 });
+}
+const rainbowColors = [0xe84a40, 0xf5a33b, 0xf6df55, 0x56b96b, 0x4388d6, 0x8061bb];
+rainbowColors.forEach((color, band) => {
+  const radius = 2.8 - band * 0.17;
+  const points = Array.from({ length: 25 }, (_, i) => {
+    const angle = Math.PI - i * Math.PI / 24;
+    return new THREE.Vector3(1 + Math.cos(angle) * radius, 0.32 + Math.sin(angle) * radius, -20.65 + band * 0.045);
+  });
+  const arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 48, 0.075, 6, false), mat(color));
+  scene.add(arc);
+});
+
+// ---- 埃及金字塔區 ----
+function pyramid(x, z, radius, height, color) {
+  const mesh = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 4), mat(color));
+  mesh.position.set(x, height / 2 + 0.06, z); mesh.rotation.y = Math.PI / 4;
+  mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  blockRects.push({ x0: x - radius * 0.86, x1: x + radius * 0.86, z0: z - radius * 0.86, z1: z + radius * 0.86 });
+}
+pyramid(20.3, -5.2, 4.1, 5.8, 0xd47618);
+pyramid(24.6, -6.8, 1.5, 2.4, 0x9d5118);
+
+function makeCamel(x, z, index) {
+  const g = new THREE.Group(), legs = [];
+  const fur = index ? 0xc98d43 : 0xd8a254;
+  ball(0.64, fur, 0, 1.05, 0, g).scale.set(0.82, 0.82, 1.4);
+  ball(0.3, fur, 0, 1.62, -0.05, g).scale.set(0.78, 0.75, 0.86);
+  ball(0.32, fur, 0, 1.45, 0.35, g).scale.set(0.92, 0.68, 0.72);
+  cyl(0.16, 0.23, 1.1, fur, 0, 1.9, 0.82, g, 7).rotation.x = -0.18;
+  ball(0.24, fur, 0, 2.45, 1.02, g).scale.set(0.78, 0.86, 1.1);
+  ball(0.2, 0xe5bd7b, 0, 2.3, 1.2, g).scale.set(0.8, 0.5, 0.62);
+  for (const side of [-1, 1]) {
+    ball(0.11, 0xb77935, side * 0.16, 2.68, 0.98, g, 0);
+    ball(0.045, 0x29251f, side * 0.1, 2.48, 1.19, g, 0);
+    const leg = new THREE.Group(); leg.position.set(side * 0.38, 0.75, 0); g.add(leg);
+    cyl(0.09, 0.12, 0.7, fur, 0, -0.35, 0, leg, 6);
+    box(0.22, 0.12, 0.26, 0x5e4936, 0, -0.68, 0.03, leg);
+    legs.push(leg);
+  }
+  const tail = cyl(0.035, 0.05, 0.65, fur, 0, 0.98, -0.95, g, 5); tail.rotation.x = 0.5;
+  g.position.set(x, 0.06, z); scene.add(g);
+  return { ch: g, legs, phase: index * 2, speed: 0.65 + index * 0.12, target: null, timer: index };
+}
+const egyptBounds = { x0: 17.1, x1: 25.1, z0: 0.2, z1: 5.2 };
+const egyptCamels = [makeCamel(20.5, 3.8, 0), makeCamel(24.4, 1.1, 1)];
+const boats = [];                                                // 小船（會隨波搖晃）
+[[31, -4, 0], [28, 10, 1.2], [-31, -8, 2.2]].forEach(([x, z, r]) => {
+  const g = new THREE.Group(); g.position.set(x, -1, z); g.rotation.y = r;
+  box(3, 0.6, 1.3, C.white, 0, 0.1, 0, g);                       // 船身
+  box(3.05, 0.15, 1.35, C.orange, 0, -0.15, 0, g);               // 船底色帶
+  box(1, 0.7, 0.9, 0x9fd1e0, -0.3, 0.75, 0, g);                  // 船艙
+  scene.add(g); boats.push(g);
+});
+
+// ---- 非洲大草原 ----
+function acacia(x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s);
+  cyl(0.16, 0.22, 2.4, 0x806344, 0, 1.2, 0, g, 7);
+  cyl(0.08, 0.1, 1.1, 0x806344, 0.35, 2.1, 0, g, 6).rotation.z = -0.5;
+  cyl(0.08, 0.1, 1.0, 0x806344, -0.38, 2.0, 0, g, 6).rotation.z = 0.5;
+  ball(0.95, 0x687a42, 0, 2.65, 0, g, 1).scale.set(1.6, 0.42, 1.1);
+  ball(0.56, 0x7d8d4a, 0.75, 2.55, 0.12, g, 1).scale.set(1.3, 0.45, 0.85);
+  scene.add(g);
+}
+acacia(-5.4, 15.8, 0.8); acacia(-5.6, 22.8, 0.9); acacia(5.8, 23, 0.8);
+for (let i = 0; i < 22; i++) {
+  const x = -6.5 + Math.random() * 13, z = 14.5 + Math.random() * 9;
+  if (Math.abs(x) > 4.8 && z > 22) continue;
+  const tuft = cyl(0.02, 0.025, 0.35 + Math.random() * 0.25, i % 2 ? 0x87934f : 0xb59c55, x, 0.18, z, scene, 4);
+  tuft.rotation.z = (Math.random() - 0.5) * 0.7;
+}
+
+function makeSavannaAnimal(kind, x, z) {
+  const g = new THREE.Group(), legs = [];
+  const leg = (lx, lz, color, height = 0.72, radius = 0.12) => {
+    const pivot = new THREE.Group(); pivot.position.set(lx, height, lz); g.add(pivot);
+    cyl(radius * 0.72, radius, height, color, 0, -height / 2, 0, pivot, 6);
+    legs.push(pivot);
+  };
+  if (kind === 'elephant') {
+    ball(0.75, 0x858780, 0, 1.18, 0, g).scale.set(1.15, 0.95, 1.35);
+    ball(0.53, 0x92948c, 0, 1.48, 0.88, g);
+    ball(0.35, 0x777b76, -0.48, 1.48, 0.72, g).scale.set(0.45, 0.8, 0.25);
+    ball(0.35, 0x777b76, 0.48, 1.48, 0.72, g).scale.set(0.45, 0.8, 0.25);
+    const trunk = cyl(0.14, 0.2, 0.82, 0x858780, 0, 1.03, 1.32, g, 8); trunk.rotation.x = Math.PI / 2.8;
+    for (const side of [-1, 1]) {
+      const tusk = cyl(0.015, 0.07, 0.42, 0xf0dfb8, side * 0.3, 1.13, 1.2, g, 6); tusk.rotation.x = Math.PI / 2.4;
+      leg(side * 0.42, -0.48, 0x858780, 0.78, 0.16); leg(side * 0.42, 0.48, 0x858780, 0.78, 0.16);
+    }
+  } else if (kind === 'lion') {
+    ball(0.62, 0xc98b32, 0, 1.05, 0, g).scale.set(1.15, 0.9, 1.45);
+    ball(0.58, 0xb96c25, 0, 1.42, 0.76, g);
+    ball(0.36, 0xd9a344, 0, 1.45, 1.08, g);
+    ball(0.22, 0xf0d39a, 0, 1.29, 1.34, g).scale.set(1.2, 0.65, 0.7);
+    for (const side of [-1, 1]) {
+      ball(0.13, 0xd9a344, side * 0.24, 1.88, 0.82, g);
+      leg(side * 0.34, -0.42, 0xc98b32, 0.62, 0.13); leg(side * 0.34, 0.42, 0xc98b32, 0.62, 0.13);
+    }
+    const tail = cyl(0.045, 0.06, 0.9, 0xc98b32, 0, 0.82, -0.95, g, 6); tail.rotation.x = -0.55;
+    ball(0.16, 0x704022, 0, 1.2, -1.34, g, 0);
+  } else if (kind === 'giraffe') {
+    ball(0.55, 0xd4a347, 0, 1.32, 0, g).scale.set(0.95, 0.85, 1.35);
+    cyl(0.2, 0.3, 1.55, 0xd4a347, 0, 2.13, 0.72, g, 8);
+    ball(0.28, 0xd4a347, 0, 2.98, 0.78, g).scale.set(0.85, 1, 1.15);
+    for (const side of [-1, 1]) {
+      const horn = cyl(0.035, 0.07, 0.35, 0x806344, side * 0.15, 3.32, 0.78, g, 5);
+      ball(0.09, 0x806344, side * 0.15, 3.5, 0.78, g, 0);
+      leg(side * 0.28, -0.4, 0xd4a347, 0.78, 0.1); leg(side * 0.28, 0.4, 0xd4a347, 0.78, 0.1);
+      for (let n = 0; n < 3; n++) ball(0.12, 0x9b682d, side * 0.44, 1.05 + n * 0.25, -0.35 + n * 0.35, g, 0).scale.set(0.5, 0.65, 0.5);
+      horn.rotation.z = side * 0.08;
+    }
+  }
+  g.position.set(x, 0.06, z); scene.add(g);
+  return { kind, ch: g, legs, phase: Math.random() * 6, speed: kind === 'elephant' ? 0.65 : 0.9, target: null, timer: Math.random() * 2 };
+}
+const savannaBounds = { x0: -6.5, x1: 6.5, z0: 14.5, z1: 23.5 };
+const savannaAnimals = [
+  makeSavannaAnimal('elephant', -3.8, 17.2),
+  makeSavannaAnimal('lion', -0.8, 22.2),
+  makeSavannaAnimal('giraffe', 2.8, 20.2),
+];
+
+// ---------------- 公仔角色 ----------------
+// 用球和膠囊拼成大頭小身體的公仔：頭身比約 1:1.5
+function makeChibi({ skin = 0x8a5638, shirt = 0xc7a1ff, pants = 0x4a5370, hair = 0xc8a7ff, helmet = null, bag = null, ponytail = null, dress = null, longHair = false, glasses = false, wrapped = false, robeColor = 0xe5d1a5, shirtless = false, bikini = null, cabinUniform = false, pilotUniform = false, smile = false, guideFlag = false, eyeColor = 0x72c7ee, eyeSize = 0.075 } = {}) {
+  const g = new THREE.Group();                                   // 整個公仔
+  const limb = (r, len, color, x, y) => {                        // 做一隻可擺動的手或腳
+    const pivot = new THREE.Group(); pivot.position.set(x, y, 0); // 關節（轉動的中心）
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, 8), mat(color)); // 蠌囊形手腳
+    m.position.y = -len / 2 - r * 0.5; m.castShadow = true;      // 往下掛在關節上
+    pivot.add(m); g.add(pivot);
+    return pivot;
+  };
+  const legL = limb(0.11, 0.3, pants, -0.13, 0.5);               // 左腳
+  const legR = limb(0.11, 0.3, pants, 0.13, 0.5);                // 右腳
+  const bodyColor = shirtless || bikini ? skin : dress || shirt;
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, dress ? 0.18 : 0.3, 4, 10), mat(bodyColor)); // 無袖上衣或洋裝上身
+  body.position.y = dress ? 0.88 : 0.8; body.castShadow = true; g.add(body);
+  if (dress) {
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 0.55, 10), mat(dress));
+    skirt.position.y = 0.48; skirt.castShadow = true; g.add(skirt); // 無袖洋裝的短裙擺
+  }
+  if (bikini) {
+    for (const side of [-1, 1]) {
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 4), mat(bikini));
+      top.position.set(side * 0.13, 1.03, 0.22); top.rotation.x = Math.PI / 2; g.add(top);
+      const strap = box(0.035, 0.2, 0.035, bikini, side * 0.13, 1.17, 0.17, g);
+      strap.rotation.z = side * -0.22;
+    }
+    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.29, 0.16, 8), mat(bikini));
+    bottom.position.set(0, 0.58, 0); g.add(bottom);
+  }
+  if (cabinUniform) {
+    cyl(0.28, 0.28, 0.13, 0x263e62, 0, 1.91, 0, g, 8);
+    box(0.48, 0.08, 0.3, 0x263e62, 0, 1.87, 0.08, g);
+    const scarf = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 3), mat(0xd84b59));
+    scarf.position.set(0, 1.03, 0.25); scarf.rotation.x = Math.PI / 2; g.add(scarf);
+  }
+  if (pilotUniform) {
+    cyl(0.29, 0.29, 0.16, 0x253650, 0, 1.91, 0, g, 8);
+    box(0.52, 0.07, 0.34, 0x253650, 0, 1.87, 0.08, g);
+    box(0.13, 0.32, 0.06, 0xc99c42, 0, 0.99, 0.26, g);
+    for (const side of [-1, 1]) box(0.16, 0.05, 0.08, 0xc99c42, side * 0.32, 1.06, 0.02, g);
+  }
+  const armL = limb(0.08, 0.28, skin, -0.36, 1.0);               // 無袖設計：露出咖啡色手臂
+  const armR = limb(0.08, 0.28, skin, 0.36, 1.0);
+  if (guideFlag) {
+    const flag = new THREE.Group(); flag.position.set(0, -0.02, 0.08); armL.add(flag);
+    cyl(0.02, 0.02, 0.78, 0x7d6238, 0, 0.34, 0, flag, 6);
+    box(0.48, 0.3, 0.035, 0xe7bd43, 0.23, 0.56, 0, flag);
+    box(0.14, 0.3, 0.045, 0xc8443e, 0.2, 0.56, 0.025, flag);
+  }
+  const head = new THREE.Group(); head.position.y = 1.45; g.add(head); // 頭部群組
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), mat(skin)); // 臉
+  face.castShadow = true; head.add(face);
+  for (const s of [-0.13, 0.13]) {                               // 大大的水藍色眼睛
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeSize, 10, 8), mat(eyeColor));
+    eye.position.set(s, 0.02, 0.35); head.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeSize * 0.42, 8, 6), mat(0x26304a));
+    pupil.position.set(s, 0.02, 0.414); head.add(pupil);
+  }
+  if (smile) {
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.022, 5, 16, Math.PI), mat(0x653d35));
+    mouth.position.set(0, -0.15, 0.36); mouth.rotation.z = Math.PI; head.add(mouth);
+  }
+  if (helmet) {                                                  // 戴安全帽
+    const hm = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(helmet));
+    hm.position.y = 0.04; hm.castShadow = true; head.add(hm);
+    box(0.5, 0.05, 0.2, helmet, 0, 0.06, 0.4, head); // 帽緣
+  } else {                                                       // 一般頭髮
+    const hr = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.2), mat(hair));
+    hr.position.set(0, 0.03, -0.03); hr.rotation.x = -0.25; hr.castShadow = true; head.add(hr);
+  }
+  if (longHair) {                                                // 長髮：及腰的金髮兩側髮束與後髮
+    const backHair = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.78, 4, 8), mat(hair));
+    backHair.position.set(0, -0.42, -0.24); backHair.castShadow = true; head.add(backHair);
+    for (const s of [-0.28, 0.28]) {
+      const side = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.62, 4, 8), mat(hair));
+      side.position.set(s, -0.38, 0.08); side.castShadow = true; head.add(side);
+    }
+  }
+  if (bag) box(0.4, 0.45, 0.2, bag, 0, 0.85, -0.3, g);           // 背包
+  let tail = null;
+  if (ponytail) {                                                // 馬尾：掛在後腦的小關節，走路會甩
+    tail = new THREE.Group(); tail.position.set(0, 0.05, -0.36); head.add(tail);
+    ball(0.13, ponytail, 0, 0, -0.06, tail);                     // 綁頭髮的地方
+    ball(0.15, ponytail, 0, -0.2, -0.12, tail);                  // 馬尾
+    ball(0.1, ponytail, 0, -0.38, -0.12, tail);                  // 髮尾
+    box(0.2, 0.06, 0.06, 0xd9483b, 0, 0.02, -0.02, tail);        // 髮圈
+  }
+  if (glasses) for (const s of [-0.13, 0.13]) {                  // 眼鏡：兩個細圓框
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 4, 12), mat(0x2b2b30));
+    r.position.set(s, 0.02, 0.37); head.add(r);
+  }
+  if (wrapped) {
+    const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.48, 1.28, 10), mat(robeColor));
+    robe.position.y = 0.66; robe.castShadow = true; g.add(robe);
+    for (const side of [-1, 1]) {
+      const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.22, 3, 8), mat(robeColor));
+      sleeve.position.set(side * 0.36, 0.88, 0); sleeve.rotation.z = side * -0.3; g.add(sleeve);
+      const wrapTail = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.42, 3, 8), mat(robeColor));
+      wrapTail.position.set(side * 0.3, -0.08, -0.16); wrapTail.rotation.z = side * 0.18; head.add(wrapTail);
+    }
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(robeColor));
+    hood.position.y = 0.05; head.add(hood);
+    box(0.52, 0.24, 0.1, robeColor, 0, -0.16, 0.36, head);
+    box(0.5, 0.1, 0.1, robeColor, 0, -0.34, 0.27, head);
+  }
+  g.userData = { legL, legR, armL, armR, body, head, tail, phase: Math.random() * 6 }; // 記住關節，動畫要用
+  scene.add(g);
+  return g;
+}
+// 走路動畫：手腳前後擺、身體上下起伏
+function animateWalk(ch, amount, dt) {
+  const u = ch.userData;                                         // 取出關節
+  u.phase += dt * 10 * amount;                                   // 走得越快擺得越快
+  const sw = Math.sin(u.phase) * 0.7 * amount;                   // 擺動角度
+  u.legL.rotation.x = sw; u.legR.rotation.x = -sw;               // 雙腳交替
+  u.armL.rotation.x = -sw; u.armR.rotation.x = sw;               // 雙手和腳相反
+  const bob = Math.abs(Math.sin(u.phase)) * 0.06 * amount;       // 上下起伏
+  u.body.position.y = 0.8 + bob; u.head.position.y = 1.45 + bob; // 身體和頭一起動
+  if (u.tail) u.tail.rotation.z = Math.sin(u.phase) * 0.35 * amount; // 馬尾左右甩
+}
+// 讓公仔面向移動方向（公仔正面朝 +z）
+const faceTo = (ch, dx, dz) => { ch.rotation.y = Math.atan2(dx, dz); };
+
+// ---- 玩家 ----
+const player = makeChibi({ skin: 0x9a6039, dress: 0xf29bb5, pants: 0x9a6039, hair: 0xf2d27a, bag: null, longHair: true, eyeColor: 0x72c7ee, eyeSize: 0.105 }); // 長髮及腰金髮、咖啡色皮膚、大大的水藍眼、粉紅無袖短洋裝
+player.position.set(0, 0.06, 1);                                 // 起點
+const playerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24), new THREE.MeshBasicMaterial({ color: C.orange, transparent: true, opacity: 0.8 }));
+playerRing.rotation.x = -Math.PI / 2; scene.add(playerRing);     // 腳下的橘色圓圈，讓玩家好找
+
+// ---- 白色吉娃娃：跟在主角後面 ----
+function makeDog() {
+  const g = new THREE.Group();
+  const fur = 0xf7f4ed, muzzle = 0xece7dc, pink = 0xf4b8c8;
+  box(0.34, 0.28, 0.58, fur, 0, 0.44, 0, g);                    // 小巧身體
+  const head = new THREE.Group(); head.position.set(0, 0.72, 0.34); g.add(head);
+  ball(0.26, fur, 0, 0, 0, head, 1);                            // 圓頭
+  box(0.15, 0.1, 0.14, muzzle, 0, -0.08, 0.23, head);           // 小嘴巴
+  ball(0.035, 0x5a2f33, 0, -0.02, 0.31, head, 0);               // 黑鼻子
+  for (const s of [-1, 1]) {
+    const ear = box(0.11, 0.25, 0.07, fur, s * 0.17, 0.24, -0.02, head); // 吉娃娃的大耳朵
+    ear.rotation.z = s * -0.16;
+    const eye = ball(0.052, 0x72c7ee, s * 0.09, 0.06, 0.23, head, 1); // 水藍色眼睛
+  }
+  const legs = [];
+  for (const [x, z] of [[-0.12, 0.18], [0.12, 0.18], [-0.12, -0.18], [0.12, -0.18]]) {
+    const pv = new THREE.Group(); pv.position.set(x, 0.34, z); g.add(pv);
+    box(0.07, 0.27, 0.07, fur, 0, -0.14, 0, pv); legs.push(pv);
+  }
+  const tail = new THREE.Group(); tail.position.set(0, 0.54, -0.31); g.add(tail);
+  const tm = box(0.065, 0.065, 0.24, fur, 0, 0.08, -0.11, tail); tm.rotation.x = -0.6;
+  g.userData = { legs, tail, head, phase: 0 };
+  scene.add(g);
+  return g;
+}
+const dog = makeDog();
+dog.position.set(0, 0.06, 2.5);                                  // 一開始在主角後面
+
+// ---- 馬達加斯加環尾狐猴：可爬樹、肩膀或頭頂 ----
+function makeLemur(i) {
+  const g = new THREE.Group();
+  const gray = 0x9a9a92, cream = 0xe9e1cf, dark = 0x4b4b45;
+  ball(0.30, gray, 0, 0.55, 0, g, 1);
+  ball(0.22, gray, 0, 0.92, 0.18, g, 1);
+  box(0.12, 0.10, 0.16, cream, 0, 0.82, 0.36, g);
+  for (const s of [-1, 1]) {
+    box(0.10, 0.16, 0.06, cream, s * 0.16, 0.99, 0.25, g);
+    ball(0.045, 0x72c7ee, s * 0.11, 0.95, 0.36, g, 1);
+  }
+  const legs = [];
+  for (const [x, z] of [[-0.18, 0.13], [0.18, 0.13], [-0.15, -0.13], [0.15, -0.13]]) {
+    const leg = cyl(0.055, 0.055, 0.34, gray, x, 0.32, z, g, 7); leg.rotation.z = x * 0.12; legs.push(leg);
+  }
+  const tail = new THREE.Group(); tail.position.set(0, 0.52, -0.28); g.add(tail);
+  for (let n = 0; n < 7; n++) box(0.11, 0.10, 0.32, n % 2 ? dark : cream, 0, 0.18 + n * 0.10, -n * 0.18, tail);
+  tail.rotation.x = -0.45;
+  g.scale.setScalar(0.9 + i * 0.03);
+  g.userData = { tail, legs, phase: i * 0.8, mode: 'roam', target: null, timer: 0, scale: 0.9 + i * 0.03, transition: 0 };
+  scene.add(g);
+  return g;
+}
+const lemurStarts = [[-16.8, 1.8], [-25.2, 5.2], [-16.5, -3.5], [-21.8, -3.2], [-18.2, 4.2]];
+const madagascarBounds = { x0: -27.6, x1: -14.4, z0: -5.6, z1: 7.6 };
+const lemurs = lemurStarts.map(([x, z], i) => {
+  const lemur = makeLemur(i);
+  lemur.position.set(x, 0.06, z);
+  return lemur;
+});
+
+// ---- 路人：沿著路線來回走 ----
+const walkers = [
+    { look: { skin: 0x6f472b, dress: 0xf29bb5, pants: 0x6f472b, hair: 0xff9fc8, eyeSize: 0.09 }, path: [[-24, -2.5], [-18, -2.5], [-18, 4.5], [-24, 4.5]], speed: 1.6 },
+    { look: { skin: 0x7c5035, shirt: 0xffa8c7, pants: 0x7c5035, hair: 0x79d8e7, eyeSize: 0.09 }, path: [[2, -13], [2, -8], [2, -13]], speed: 1.2 },
+    { look: { skin: 0x9a6039, shirt: 0xf2f1e8, pants: 0x293d5a, hair: 0x33231b, pilotUniform: true, eyeSize: 0.09 }, path: [[-0.8, 4.8], [2.4, 4.8], [2.4, 3.4], [-0.8, 3.4]], speed: 0.9 },
+    { look: { skin: 0x9a6039, shirt: 0xe2bc75, pants: 0x30445e, hair: 0x38291f, eyeSize: 0.085 }, path: [[5.15, -0.2], [5.5, 0.45], [5.05, 0.9], [5.2, 0.1]], speed: 0.42, signText: 'WELCOME', signColor: 0x286a83 },
+    { look: { skin: 0x6f472b, shirt: 0x527f94, pants: 0x263e56, hair: 0x2d211b, eyeSize: 0.085 }, path: [[7.0, -0.1], [7.2, 0.7], [6.8, 1.15], [6.9, 0.2]], speed: 0.38, signText: 'GUEST', signColor: 0xd19237 },
+    { look: { skin: 0xb8794f, shirt: 0xefe2c7, pants: 0x485a70, hair: 0x33231b, eyeSize: 0.085 }, path: [[5.15, 1.45], [5.5, 2.1], [5.0, 2.55], [5.1, 1.55]], speed: 0.4, signText: 'WELCOME', signColor: 0xb44348 },
+    { look: { skin: 0x8a5638, shirt: 0x7292a1, pants: 0x30445e, hair: 0x201c19, eyeSize: 0.085 }, path: [[7.05, 1.55], [7.25, 2.2], [6.85, 2.65], [6.95, 1.65]], speed: 0.35, signText: 'ARRIVALS', signColor: 0x3c774f },
+    { look: { skin: 0xe0ae83, shirt: 0xe3cfaa, pants: 0x364a5f, hair: 0x59402f, eyeSize: 0.085 }, path: [[5.3, 3.0], [5.65, 3.45], [5.15, 3.7], [5.2, 3.05]], speed: 0.34, signText: 'WELCOME', signColor: 0x67558e },
+    { look: { skin: 0x70442e, shirt: 0xb6ccd0, pants: 0x405065, hair: 0x241d19, eyeSize: 0.085 }, path: [[7.0, 3.0], [7.3, 3.4], [6.85, 3.7], [6.9, 3.05]], speed: 0.32, signText: 'GUESTS', signColor: 0x328c9b },
+  { look: { skin: 0x8a5638, shirt: 0xe8d8b7, pants: 0xc9a86b, hair: 0xe8d8b7, wrapped: true, eyeSize: 0.09 }, path: [[18.1, 4.8], [22.8, 4.8], [22.8, 0.4], [18.1, 0.4]], speed: 0.9 },
+  { look: { skin: 0x9a6039, shirt: 0x9a6039, shirtless: true, pants: 0x3866a8, hair: 0x33231b, eyeSize: 0.09 }, path: [[-4.8, -16.3], [-1.4, -16.3], [-1.4, -18.4], [-4.8, -18.4]], speed: 1.2 },
+  { look: { skin: 0xf0c49b, shirt: 0xf0c49b, bikini: 0xe34f75, pants: 0x344c9b, hair: 0xf2cc50, ponytail: 0xf2cc50, eyeSize: 0.09 }, path: [[3.5, -16], [7.2, -16], [7.2, -18.5], [3.5, -18.5]], speed: 1.1 },
+].map(w => {
+  const person = { ...w, ch: makeChibi(w.look), i: 0 };
+  if (w.signText) {
+    const sign = new THREE.Group(); sign.position.set(0.38, 1.35, 0.25); person.ch.add(sign);
+    box(0.78, 0.48, 0.06, w.signColor, 0, 0, 0, sign);
+    const texture = canvasTex(g => {
+      g.fillStyle = '#fff9e8'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#233445'; g.font = 'bold 19px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(w.signText, 64, 64, 116);
+    }, 1, 1);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4), new THREE.MeshBasicMaterial({ map: texture }));
+    face.position.z = 0.034; sign.add(face);
+  }
+  return person;
+});
+walkers.forEach(w => w.ch.position.set(w.path[0][0], 0.06, w.path[0][1]));
+
+// ---------------- 集章點 ----------------
+const spots = [
+    { id: 1, name: '國際機場', x: -2.5, z: 6, info: '認識開普敦國際機場與桌山景觀。' },
+  { id: 2, name: '接駁區', x: 5.8, z: -1.5, info: '在接駁區依序等候，確認接機牌上的姓名與目的地。' },
+  { id: 3, name: '馬達加斯加',   x: -21,  z: 4.6,  info: '探索島嶼的狐猴與豐富生態。' },
+  { id: 4, name: '埃及金字塔', x: 21.8, z: 4.5, info: '探索尼羅河西岸的金字塔與古埃及人的生死信仰。' },
+  { id: 5, name: '維多利亞瀑布', x: 6.3, z: -15.6, info: '欣賞贊比西河奔流而下的瀑布與水霧中的彩虹。' },
+  { id: 6, name: '非洲大草原', x: 0, z: 15.5, info: '探索非洲大草原的高原地貌、乾濕季與野生動物。' },
+];
+spots.forEach(s => {
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), new THREE.MeshBasicMaterial({ color: C.orange, transparent: true, opacity: 0.9 }));
+  r.rotation.x = -Math.PI / 2; r.position.set(s.x, 0.09, s.z);   // 地上的圓圈
+  scene.add(r);
+  s.ring = r; s.done = false;                                    // 記住圓圈、還沒蓋章
+});
+
+// ---------------- 測驗：題目（第一個選項是正確答案，出題時會打亂） ----------------
+const QUIZ = {
+  1: { q: '哪一座南非機場經常在 Skytrax 等權威評比中獲選為「非洲最佳機場」，並以能遠眺桌山（Table Mountain）的絕美景觀與高效率服務著稱？',
+       opts: ['A. 開普敦國際機場 (CPT)', 'B. 奧利弗·坦博國際機場 (JNB)', 'C. 馬拉喀什曼納拉機場 (RAK)', 'D. 開羅國際機場 (CAI)'],
+       exp: '答案是開普敦國際機場（CPT），它以高效率服務以及遠眺桌山的景觀聞名。' },
+    2: { q: '在南非，南非語（Afrikaans）是主要的官方語言之一。請問如果想用南非語跟當地人說「你好」，應該說哪一個詞？',
+      opts: ['B. Hallo', 'A. Jambo', 'C. Sawubona', 'D. Dumela'],
+      exp: '答案是 Hallo。南非語源自早期荷蘭移民的語言，因此許多基礎詞彙和荷蘭語、英語相似；Hallo 就像「哈囉」。' },
+  3: { q: '馬達加斯加島上現存體型最大的狐猴是哪一種？',
+      opts: ['大狐猴（Indri）', '倭狐猴', '環尾狐猴', '指猴'],
+      exp: '大狐猴（Indri）是現存體型最大的狐猴；環尾狐猴也是馬達加斯加很有代表性的狐猴。' },
+    4: { q: '1. 古埃及人建造金字塔時，絕大多數都選擇將其建在尼羅河的哪一側？背後的地理與宗教原因是什麼？',
+      opts: ['B. 西岸；因為太陽在西方落下，象徵死亡與冥界（亡者之國），而東方象徵日出與生命。', 'A. 西岸；因為西岸地勢遠高於東岸，能完全避開尼羅河每年的季節性大洪水。', 'C. 東岸；因為法老和貴族的宮殿都在東岸，方便隨時祭拜與巡視。', 'D. 東岸；因為東岸緊鄰紅海，便於從外海運輸建造金字塔所需的巨大石材。'],
+      exp: '正確答案是西岸。古埃及人認為太陽在西方落下，象徵死亡與冥界，因此將金字塔和墓地建在西岸；東方日出則象徵生命。' },
+    5: { q: '1. 辛巴威的維多利雅瀑布（Victoria Falls）是由哪一條非洲著名的大河所形成的？',
+      opts: ['B. 贊比西河', 'A. 尼羅河', 'C. 剛果河', 'D. 尼日河'],
+      exp: '維多利亞瀑布位於贊比西河上，河水在辛巴威與尚比亞交界處奔流而下。' },
+    6: { q: '1. 在東非動物大遷徙中，每年數百萬頭角馬和斑馬主要是在哪兩個國家之間的國家公園與保護區移動？',
+      opts: ['B. 肯亞與坦尚尼亞', 'A. 南非與波札那', 'C. 辛巴威與尚比亞', 'D. 烏干達與剛果民主共和國'],
+      exp: '東非動物大遷徙主要往返於肯亞與坦尚尼亞的國家公園及保護區之間。' },
+};
+// ---------------- 六位提示角色（站在各題附近） ----------------
+const HELPERS = [
+  { name: '開普敦機場地勤人員', role: '機場地勤人員', q: 1, x: -4.6, z: 5.5, color: '#315578', look: { skin: 0x9a6039, shirt: 0x253650, pants: 0x253650, hair: 0x3c2a22, cabinUniform: true, eyeSize: 0.09 },
+    tips: ['開普敦國際機場（CPT）是南非重要的國際門戶，也是非洲屢獲肯定的機場。', '天氣晴朗時，旅客在機場周邊能遠眺著名的桌山。', '機場位於開普敦市中心東南方，服務國內與國際航班。'] },
+  { name: '雄獅旅遊導遊', role: '開普敦機場接駁導遊', q: 2, x: 6.2, z: -1.25, color: '#bd4d3e', look: { skin: 0x9a6039, shirt: 0xf2d18a, pants: 0x315b78, hair: 0x38291f, smile: true, guideFlag: true, eyeSize: 0.09 },
+    tips: ['南非語的「你好」是 Hallo，和荷蘭語及英語的問候很相似。', '在南非機場接人時，可以在接駁區舉牌等候，並先確認旅客姓名。', '南非有多種官方語言；使用當地語言打招呼，是友善交流的好開始。'] },
+  { name: '馬達加斯加導覽員', role: '島嶼生態導覽員', q: 3, x: -18.6, z: 5.8, color: '#b38b5d', look: { skin: 0x5a3828, shirt: 0xb89b69, pants: 0x9a8157, hair: 0xdac58c, helmet: 0xb89b69, eyeSize: 0.09 },
+    tips: ['歡迎來到馬達加斯加，馬達加斯加有多種狐猴，是個生態豐富的島。', '大狐猴（Indri）是現存體型最大的狐猴。', '環尾狐猴最容易辨認牠的黑白條紋尾巴'] },
+  { name: '金字塔導覽員', role: '古埃及歷史導覽員', q: 4, x: 24.0, z: 4.7, color: '#c18b34', look: { skin: 0x8a5638, shirt: 0xe8d8b7, pants: 0xc9a86b, hair: 0xe8d8b7, wrapped: true, eyeSize: 0.09 },
+    tips: ['金字塔多建在尼羅河西岸，因古埃及人相信太陽西沉代表死亡與冥界，東升則象徵生命。', '尼羅河東岸常與日出、生活和神廟相連；西岸則多作為墓地與亡者之地。', '西岸沙漠地帶有利於保存墓葬，但「西方屬於亡者」的信仰是重要原因。'] },
+  { name: '維多利亞瀑布導覽員', role: '贊比西河生態導覽員', q: 5, x: -5.4, z: -15.5, color: '#328aa0', look: { skin: 0x8a5638, shirt: 0x8a5638, shirtless: true, pants: 0x31598e, hair: 0x33231b, eyeSize: 0.09 },
+    tips: ['維多利亞瀑布由贊比西河形成，位在辛巴威與尚比亞的邊界。', '瀑布水霧在陽光下常映出彩虹，當地也因此有「雷霆之煙」的稱呼。', '贊比西河是非洲第四長河，流經多個國家後注入印度洋。'] },
+  { name: '非洲大草原導覽員', role: '非洲大草原導覽員', q: 6, x: 5.4, z: 21.8, color: '#9b7a45', look: { skin: 0x8a5638, shirt: 0xb69b69, pants: 0x9b8158, helmet: 0xb69b69, eyeSize: 0.09 },
+    tips: ['非洲大草原是位於熱帶與副熱帶地區的廣袤稀樹草原，以高海拔高原地貌、明顯乾濕季以及豐富多樣的野生動物生態聞名。'] },
+];
+HELPERS.forEach(h => {
+  if (h.teacher) { h.ch = teacher; h.x = teacher.position.x; h.z = teacher.position.z; return; } // 校門口的老師兼任
+  h.ch = makeChibi(h.look); h.ch.position.set(h.x, 0.06, h.z); h.ch.rotation.y = Math.random() * 6;
+  if (h.look.guideFlag) h.ch.userData.armL.rotation.z = -1.35;
+  blockCircles.push({ x: h.x, z: h.z, r: 0.35 });                // 提示角色也會擋路
+});
+const stOf = id => spots.find(s => s.id === id);
+spots.forEach(s => { s.state = null; s.first = null; s.wasIn = false; }); // null 未答、'ok' 答對、'bad' 答錯待重答
+
+// ---------------- 測驗介面（HTML） ----------------
+const $ = id => document.getElementById(id);
+const UI = {
+  open: () => document.querySelector('.mask.on') !== null,        // 有對話框開著就暫停走路
+  cur: null,                                                      // 目前作答的題目
+  refresh() {
+    const answered = spots.filter(s => s.first !== null).length, firstOk = spots.filter(s => s.first === true).length;
+    $('stat').textContent = `答題 ${answered} / 6　第一次就答對 ${firstOk} 題`;
+    $('dots').innerHTML = spots.map(s => `<span class="${s.state || ''}">${s.state === 'ok' ? '✓' : s.state === 'bad' ? '✗' : s.id}</span>`).join('');
+    spots.forEach(s => s.ring.material.color.set(s.state === 'ok' ? 0x5fae6e : s.state === 'bad' ? 0xd9483b : C.orange));
+  },
+  quiz(s) {
+    const Q = QUIZ[s.id]; UI.cur = s;
+    const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);  // 打亂選項
+    $('quizCard').innerHTML = `<span class="tag">第 ${s.id} 題・${s.name}</span>${s.state === 'bad' ? ' <span class="tag" style="background:#d9483b">再試一次</span>' : ''}
+      <h2>${Q.q}</h2>${order.map((o, i) => `<button class="opt" data-o="${o}"><i>${i + 1}</i><span>${Q.opts[o]}</span></button>`).join('')}
+      <div class="fb" id="fb"></div><button class="btn" id="qClose">稍後再答</button>`;
+    $('quizCard').querySelectorAll('.opt').forEach(b => b.onclick = () => UI.answer(+b.dataset.o));
+    $('qClose').onclick = () => UI.close('mQuiz');
+    $('mQuiz').classList.add('on');
+  },
+  answer(o) {
+    const s = UI.cur, Q = QUIZ[s.id], ok = o === 0, h = HELPERS.find(x => x.q === s.id);
+    if (!s.quizBusy) {
+      s.quizBusy = true;
+      if (s.first === null) s.first = ok;                          // 計分只看第一次
+      s.state = ok ? 'ok' : 'bad';
+      $('quizCard').querySelectorAll('.opt').forEach(b => { b.disabled = true; const v = +b.dataset.o; if (ok && v === 0) b.classList.add('ok'); else if (!ok && v === o) b.classList.add('bad'); });
+      const fb = $('fb'); fb.className = 'fb ' + (ok ? 'ok' : 'bad');
+      fb.innerHTML = ok ? `✅ <b>答對了！</b>${Q.exp}` : `🤔 <b>差一點！</b>可以去找附近的 💡<b>${h.name}</b>（${h.role}）聽重點，再回來重新作答。`;
+      $('qClose').textContent = '繼續'; s.quizBusy = false; UI.cur = ok ? null : s; s.answeredNow = true;
+      UI.refresh();
+    }
+  },
+  close(id) {
+    $(id).classList.remove('on');
+    if (id === 'mQuiz' && spots.every(s => s.state === 'ok')) setTimeout(UI.end, 400); // 全部答對
+  },
+  help() {
+    $('helpCard').innerHTML = `<span class="tag" style="background:#f2c230;color:#26262c">💡 HELP</span><h2>提示角色</h2>` +
+      HELPERS.map((h, i) => { const s = stOf(h.q); return `<div class="hcard"><div class="av" style="background:${h.color}">${h.name[0]}</div>
+        <div><b>${h.name}</b> <em>${h.role}</em><small>在「${s.name}」旁邊・負責第 ${h.q} 題 ${s.state === 'ok' ? '✓' : s.state === 'bad' ? '（還沒答對）' : ''}</small>
+        <ul>${h.tips.map(t => `<li>${t}</li>`).join('')}</ul></div><button class="go" data-i="${i}">帶我去</button></div>`; }).join('') +
+      `<button class="btn" id="hClose">關閉</button>`;
+    $('helpCard').querySelectorAll('.go').forEach(b => b.onclick = () => { const h = HELPERS[+b.dataset.i]; moveTo = { x: h.x + 0.9, z: h.z + 0.9 }; UI.close('mHelp'); });
+    $('hClose').onclick = () => UI.close('mHelp');
+    $('mHelp').classList.add('on');
+  },
+  near(h) {                                                      // 下方提示卡
+    const el = $('near'), show = h && !UI.open();
+    el.style.display = show ? 'block' : 'none'; $('tipline').style.display = show ? 'none' : '';
+    if (!show || el.dataset.h === h.name) return;
+    el.dataset.h = h.name;
+    el.innerHTML = `<div class="who"><div class="av" style="background:${h.color}">${h.name[0]}</div><b>${h.name}</b><em>${h.role}</em>
+      <span style="margin-left:auto;font-size:12px;color:#7b7b86">第 ${h.q} 題的提示</span></div><ul>${h.tips.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  },
+  end() {
+    const firstOk = spots.filter(s => s.first === true).length;
+    $('endCard').innerHTML = `<span class="tag">完成！</span><h2>六個題目都答對了 🎉</h2>
+      <div style="font-size:14px;color:#6b6b75">第一次就答對</div><div class="big">${firstOk} / 6</div>` +
+      spots.map(s => `<div class="row"><span>第 ${s.id} 題・${s.name}</span><span>${s.first ? '✅ 一次答對' : '🔁 看提示後答對'}</span></div>`).join('') +
+      `<button class="btn" id="again">再玩一次</button>`;
+    $('again').onclick = () => { spots.forEach(s => { s.state = null; s.first = null; }); player.position.set(0, 0.06, 1); moveTo = null; UI.refresh(); UI.close('mEnd'); };
+    $('mEnd').classList.add('on');
+  },
+};
+$('startBtn').onclick = () => UI.close('mIntro');
+$('helpBtn').onclick = () => UI.help();
+addEventListener('keydown', e => {                               // 鍵盤：1～4 作答、Enter 繼續、H 提示、Esc 關閉
+  if ($('mQuiz').classList.contains('on')) {
+    const n = +e.key; const btns = [...$('quizCard').querySelectorAll('.opt')];
+    if (n >= 1 && n <= 4 && btns[n - 1] && !btns[n - 1].disabled) btns[n - 1].click();
+    if (e.key === 'Enter' || e.key === 'Escape') $('qClose').click();
+    return;
+  }
+  if (e.key === 'Enter' && $('mIntro').classList.contains('on')) $('startBtn').click();
+  if (e.key === 'Escape') ['mHelp', 'mIntro'].forEach(id => UI.close(id));
+  if ((e.key === 'h' || e.key === 'H') && !UI.open()) UI.help();
+});
+UI.refresh();
+
+// ---------------- 狀態 ----------------
+const target = new THREE.Vector3(0, 0, 1);                       // 攝影機跟隨的點
+let moveTo = null;                                               // 點擊後要走去的位置
+let nearSpot = null;                                             // 目前站在哪個集章點旁
+let celebrate = 0;                                               // 全部集滿後的慶祝時間
+const SCREEN_RIGHT = new THREE.Vector3(), SCREEN_UP = new THREE.Vector3(); // 畫面的右、上在世界中的方向（跟著視角變）
+
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); fitCamera(); }); // 視窗改變時重新調整
+
+// =====================================================================
+// p5.js：主迴圈、輸入、介面
+// =====================================================================
+new p5((p) => {
+  const FONT = "'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif"; // 中文字型與備用字型
+  const labelHits = [];                                          // 這一幀畫出的標籤位置（點擊判斷用）
+  const ray = new THREE.Raycaster();                             // 用來把滑鼠位置換算到地面
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06); // 地面平面
+
+  p.setup = () => {
+    p.createCanvas(p.windowWidth, p.windowHeight).parent('hud'); // 介面畫布
+    p.textFont(FONT);                                            // 套用字型
+  };
+  p.windowResized = () => p.resizeCanvas(p.windowWidth, p.windowHeight);
+
+  // 把 3D 座標換算成螢幕座標
+  const toScreen = (x, y, z) => {
+    const v = new THREE.Vector3(x, y, z).project(camera);        // 投影到 -1～1
+    return { x: (v.x + 1) / 2 * p.width, y: (1 - v.y) / 2 * p.height };
+  };
+
+  // 點擊或觸控：點標籤就走過去，點地面就走到那裡
+  let downX = 0, downY = 0, dragging = false;                    // 拖曳狀態
+  const onUI = e => UI.open() || (e && e.target && e.target.closest && e.target.closest('.ui'));
+  let skip = false;
+  p.mousePressed = (e) => { skip = onUI(e); downX = p.mouseX; downY = p.mouseY; dragging = false; if (!skip) return false; };
+  p.mouseDragged = () => {                                       // 按住拖曳：旋轉攝影機
+    if (skip) return;
+    if (Math.hypot(p.mouseX - downX, p.mouseY - downY) > 5) dragging = true; // 移動超過 5 像素才算拖曳
+    if (!dragging) return false;
+    yawTarget -= (p.mouseX - p.pmouseX) * 0.008;                 // 左右拖：水平旋轉
+    pitchTarget = p.constrain(pitchTarget + (p.mouseY - p.pmouseY) * 0.006, PITCH_MIN, PITCH_MAX); // 上下拖：俯角
+    return false;
+  };
+  p.mouseReleased = () => {                                      // 放開時，沒有拖曳才算「點一下」
+    if (skip) { skip = false; return; }
+    if (dragging) { dragging = false; return false; }
+    const hit = labelHits.find(h => p.mouseX > h.x && p.mouseX < h.x + h.w && p.mouseY > h.y && p.mouseY < h.y + h.h);
+    if (hit) { moveTo = hit.spot ? { x: hit.spot.x, z: hit.spot.z } : { x: hit.helper.x + 0.9, z: hit.helper.z + 0.9 }; return false; } // 點到標籤
+    ray.setFromCamera(new THREE.Vector2(p.mouseX / p.width * 2 - 1, -(p.mouseY / p.height) * 2 + 1), camera); // 滑鼠射線
+    const pt = new THREE.Vector3();
+    if (ray.ray.intersectPlane(groundPlane, pt) && walkable(pt.x, pt.z)) moveTo = { x: pt.x, z: pt.z }; // 點到可走的地面
+    return false;                                                // 避免手機捲動
+  };
+  // 滾輪縮放
+  p.mouseWheel = (e) => { if (onUI(e)) return; zoomTarget = p.constrain(zoomTarget + e.delta * 0.02, 8, 44); return false; }; // 滾輪：設定目標，畫面再慢慢縮放
+  p.keyPressed = () => {
+    if (UI.open()) return;
+    if (p.key === 'q' || p.key === 'Q') yawTarget -= Math.PI / 2;       // Q：場景往一邊轉 90 度
+    if (p.key === 'e' || p.key === 'E') yawTarget += Math.PI / 2;       // E：往另一邊轉 90 度
+    if (p.key === 'r' || p.key === 'R') {                               // R：回到預設
+      yawTarget = YAW0 + Math.round((camYaw - YAW0) / (Math.PI * 2)) * Math.PI * 2; // 走最近的方向轉回去
+      pitchTarget = PITCH0; zoomTarget = 26;
+    }
+    if ([32, 37, 38, 39, 40].includes(p.keyCode)) return false;  // 方向鍵不捲動網頁
+  };
+
+  // 嘗試移動，撞到東西就沿著牆滑過去
+  function tryMove(ch, dx, dz) {
+    const x = ch.position.x, z = ch.position.z;
+    if (isFree(x + dx, z + dz)) { ch.position.x += dx; ch.position.z += dz; return true; } // 直接走
+    if (isFree(x + dx, z)) { ch.position.x += dx; return true; } // 只走 x
+    if (isFree(x, z + dz)) { ch.position.z += dz; return true; } // 只走 z
+    return false;                                                // 完全卡住
+  }
+
+  function update(dt, t) {
+    // ---- 玩家移動 ----
+    let kx = 0, ky = 0;                                          // 鍵盤方向（畫面上的左右上下）
+    if (p.keyIsDown(p.LEFT_ARROW) || p.keyIsDown(65)) kx -= 1;   // ← / A
+    if (p.keyIsDown(p.RIGHT_ARROW) || p.keyIsDown(68)) kx += 1;  // → / D
+    if (p.keyIsDown(p.UP_ARROW) || p.keyIsDown(87)) ky += 1;     // ↑ / W
+    if (p.keyIsDown(p.DOWN_ARROW) || p.keyIsDown(83)) ky -= 1;   // ↓ / S
+    if (p.keyIsDown(187) || p.keyIsDown(107) || p.keyIsDown(61)) zoomTarget = Math.max(8, zoomTarget - 18 * dt);  // + 鍵拉近
+    if (p.keyIsDown(189) || p.keyIsDown(109) || p.keyIsDown(173)) zoomTarget = Math.min(44, zoomTarget + 18 * dt); // - 鍵拉遠
+    SCREEN_RIGHT.set(Math.cos(camYaw), 0, -Math.sin(camYaw));    // 依目前視角算出畫面的右邊
+    SCREEN_UP.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));      // 畫面的上方
+    if (UI.open()) { kx = ky = 0; moveTo = null; }               // 作答或看提示時先停下來
+    let mx = 0, mz = 0;                                          // 世界中的移動方向
+    if (kx || ky) {                                              // 有按鍵就用鍵盤
+      moveTo = null;                                             // 取消點擊目標
+      mx = SCREEN_RIGHT.x * kx + SCREEN_UP.x * ky;               // 換算成世界方向
+      mz = SCREEN_RIGHT.z * kx + SCREEN_UP.z * ky;
+    } else if (moveTo) {                                         // 沒按鍵就走向點擊的位置
+      mx = moveTo.x - player.position.x; mz = moveTo.z - player.position.z;
+      if (Math.hypot(mx, mz) < 0.15) { moveTo = null; mx = mz = 0; } // 到了
+    }
+    const len = Math.hypot(mx, mz);
+    if (len > 0) {                                               // 正在移動
+      const step = 5 * dt;                                       // 每秒 5 單位
+      const ok = tryMove(player, mx / len * step, mz / len * step);
+      if (!ok) moveTo = null;                                    // 卡住就停下
+      faceTo(player, mx, mz);                                    // 轉向
+      animateWalk(player, 1, dt);                                // 走路動畫
+    } else animateWalk(player, 0, dt);                           // 站好
+    playerRing.position.set(player.position.x, 0.1, player.position.z); // 圓圈跟著玩家
+
+    // ---- 小狗：走到主角後方 1.5 格的位置 ----
+    const back = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y)); // 主角面向的方向
+    const gx = player.position.x - back.x * 1.5, gz = player.position.z - back.z * 1.5; // 目標點
+    const ddx = gx - dog.position.x, ddz = gz - dog.position.z, dd = Math.hypot(ddx, ddz);
+    const du = dog.userData;
+    if (dd > 0.25) {                                             // 離目標還有距離就跟上
+      const sp = Math.min(6, 2 + dd * 3) * dt;                   // 越遠跑越快
+      tryMove(dog, ddx / dd * Math.min(sp, dd), ddz / dd * Math.min(sp, dd)); // 一樣不能掉進水裡
+      faceTo(dog, ddx, ddz);
+      du.phase += dt * 14;
+    }
+    const run = dd > 0.25 ? 1 : 0;
+    du.legs.forEach((l, i) => l.rotation.x = Math.sin(du.phase + (i % 3 ? Math.PI : 0)) * 0.6 * run); // 對角的腳一起擺
+    du.tail.rotation.y = Math.sin(t * (run ? 18 : 9)) * 0.6;     // 尾巴搖
+    // ---- 老師揮手 ----
+    if (typeof teacher !== 'undefined') teacher.userData.armL.rotation.z = -2.5 - Math.sin(t * 7) * 0.35; // 右手舉高左右揮
+    // ---- 路人 ----
+    walkers.forEach(w => {
+      const [tx, tz] = w.path[w.i];                              // 下一個路線點
+      const dx = tx - w.ch.position.x, dz = tz - w.ch.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.1) { w.i = (w.i + 1) % w.path.length; return; }  // 到了就換下一點
+      w.ch.position.x += dx / d * w.speed * dt; w.ch.position.z += dz / d * w.speed * dt; // 前進
+      faceTo(w.ch, dx, dz); animateWalk(w.ch, w.speed / 2, dt);  // 轉向與擺手腳
+    });
+
+    savannaAnimals.forEach(animal => {
+      const { ch } = animal;
+      animal.phase += dt * animal.speed * 8;
+      animal.timer -= dt;
+      let dx = animal.target ? animal.target.x - ch.position.x : 0;
+      let dz = animal.target ? animal.target.z - ch.position.z : 0;
+      let distance = Math.hypot(dx, dz);
+      if (!animal.target || animal.timer <= 0 || distance < 0.3) {
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const x = THREE.MathUtils.lerp(savannaBounds.x0, savannaBounds.x1, Math.random());
+          const z = THREE.MathUtils.lerp(savannaBounds.z0, savannaBounds.z1, Math.random());
+          if (isFree(x, z, 0.3)) { animal.target = { x, z }; break; }
+        }
+        animal.timer = 3 + Math.random() * 4;
+        dx = animal.target ? animal.target.x - ch.position.x : 0;
+        dz = animal.target ? animal.target.z - ch.position.z : 0;
+        distance = Math.hypot(dx, dz);
+      }
+      if (distance > 0.08) {
+        const step = Math.min(animal.speed * dt, distance);
+        const nextX = ch.position.x + dx / distance * step;
+        const nextZ = ch.position.z + dz / distance * step;
+        if (isFree(nextX, nextZ, 0.3)) {
+          ch.position.set(nextX, 0.06, nextZ);
+          faceTo(ch, dx, dz);
+        } else animal.target = null;
+      }
+      animal.legs.forEach((joint, i) => {
+        joint.rotation.x = Math.sin(animal.phase + (i % 2 ? Math.PI : 0)) * (distance > 0.08 ? 0.38 : 0.06);
+      });
+    });
+
+    egyptCamels.forEach(camel => {
+      const { ch } = camel;
+      camel.phase += dt * camel.speed * 7;
+      camel.timer -= dt;
+      let dx = camel.target ? camel.target.x - ch.position.x : 0;
+      let dz = camel.target ? camel.target.z - ch.position.z : 0;
+      let distance = Math.hypot(dx, dz);
+      if (!camel.target || camel.timer <= 0 || distance < 0.3) {
+        for (let attempt = 0; attempt < 12; attempt++) {
+          const x = THREE.MathUtils.lerp(egyptBounds.x0, egyptBounds.x1, Math.random());
+          const z = THREE.MathUtils.lerp(egyptBounds.z0, egyptBounds.z1, Math.random());
+          if (isFree(x, z, 0.3)) { camel.target = { x, z }; break; }
+        }
+        camel.timer = 3 + Math.random() * 4;
+        dx = camel.target ? camel.target.x - ch.position.x : 0;
+        dz = camel.target ? camel.target.z - ch.position.z : 0;
+        distance = Math.hypot(dx, dz);
+      }
+      if (distance > 0.08) {
+        const step = Math.min(camel.speed * dt, distance);
+        const nextX = ch.position.x + dx / distance * step;
+        const nextZ = ch.position.z + dz / distance * step;
+        if (isFree(nextX, nextZ, 0.3)) {
+          ch.position.set(nextX, 0.06, nextZ);
+          faceTo(ch, dx, dz);
+        } else camel.target = null;
+      }
+      camel.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(camel.phase + (i % 2 ? Math.PI : 0)) * (distance > 0.08 ? 0.3 : 0.04); });
+    });
+
+    // ---- 狐猴：在島上漫步，靠近玩家時爬上頭頂 ----
+    const onMadagascar = player.position.x >= madagascarBounds.x0 && player.position.x <= madagascarBounds.x1 &&
+      player.position.z >= madagascarBounds.z0 && player.position.z <= madagascarBounds.z1;
+    lemurs.forEach((lemur, i) => {
+      const u = lemur.userData;
+      const companion = i === 0;
+      u.phase += dt * 5;
+      u.tail.rotation.y = Math.sin(u.phase) * 0.35;
+
+      if (companion && u.mode === 'ride' && !onMadagascar) {
+        const worldPosition = lemur.getWorldPosition(new THREE.Vector3());
+        const worldRotation = lemur.getWorldQuaternion(new THREE.Quaternion());
+        scene.add(lemur);
+        lemur.position.copy(worldPosition);
+        lemur.quaternion.copy(worldRotation);
+        lemur.scale.setScalar(u.scale);
+        u.mode = 'dismount';
+        u.transition = 1;
+        u.landing = {
+          x: THREE.MathUtils.clamp(player.position.x, madagascarBounds.x0 + 0.4, madagascarBounds.x1 - 0.4),
+          z: THREE.MathUtils.clamp(player.position.z, madagascarBounds.z0 + 0.4, madagascarBounds.z1 - 0.4),
+        };
+      }
+
+      if (companion && u.mode === 'roam' && onMadagascar) u.mode = 'approach';
+      if (companion && u.mode === 'approach' && !onMadagascar) u.mode = 'roam';
+
+      if (companion && u.mode === 'approach') {
+        const dx = player.position.x - lemur.position.x, dz = player.position.z - lemur.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance < 0.75) {
+          u.mode = 'mount';
+          u.transition = 0;
+          u.mountStart = lemur.position.clone();
+        } else {
+          const step = Math.min(1.3 * dt, distance);
+          if (tryMove(lemur, dx / distance * step, dz / distance * step)) faceTo(lemur, dx, dz);
+        }
+      }
+
+      if (companion && u.mode === 'mount') {
+        u.transition = THREE.MathUtils.clamp(u.transition + (onMadagascar ? dt : -dt), 0, 1);
+        const progress = u.transition;
+        lemur.position.set(
+          THREE.MathUtils.lerp(u.mountStart.x, player.position.x, progress),
+          THREE.MathUtils.lerp(0.06, 1.95, progress),
+          THREE.MathUtils.lerp(u.mountStart.z, player.position.z, progress),
+        );
+        if (progress === 0 && !onMadagascar) u.mode = 'roam';
+        if (progress === 1) {
+          player.add(lemur);
+          lemur.scale.setScalar(0.55);
+          lemur.position.set(0, 2.05, 0);
+          lemur.rotation.set(0, 0, 0);
+          u.mode = 'ride';
+        }
+      } else if (companion && u.mode === 'ride') {
+        lemur.position.set(0, 2.05, 0);
+      } else if (companion && u.mode === 'dismount') {
+        u.transition = Math.max(0, u.transition - dt);
+        const progress = u.transition;
+        lemur.position.set(
+          THREE.MathUtils.lerp(u.landing.x, lemur.position.x, progress),
+          THREE.MathUtils.lerp(0.06, 1.95, progress),
+          THREE.MathUtils.lerp(u.landing.z, lemur.position.z, progress),
+        );
+        if (progress === 0) { u.mode = 'roam'; u.target = null; }
+      }
+
+      if (u.mode === 'roam') {
+        u.timer -= dt;
+        if (!u.target || u.timer <= 0 || Math.hypot(u.target.x - lemur.position.x, u.target.z - lemur.position.z) < 0.3) {
+          for (let attempt = 0; attempt < 12; attempt++) {
+            const x = THREE.MathUtils.lerp(madagascarBounds.x0 + 0.4, madagascarBounds.x1 - 0.4, Math.random());
+            const z = THREE.MathUtils.lerp(madagascarBounds.z0 + 0.4, madagascarBounds.z1 - 0.4, Math.random());
+            if (isFree(x, z, 0.2)) { u.target = { x, z }; break; }
+          }
+          u.timer = 2 + Math.random() * 3;
+        }
+        if (u.target) {
+          const dx = u.target.x - lemur.position.x, dz = u.target.z - lemur.position.z;
+          const distance = Math.hypot(dx, dz);
+          const step = Math.min(0.8 * dt, distance);
+          if (distance > 0.05 && tryMove(lemur, dx / distance * step, dz / distance * step)) faceTo(lemur, dx, dz);
+          else if (distance > 0.05) u.target = null;
+        }
+      }
+      const walking = u.mode === 'roam' || u.mode === 'approach';
+      u.legs.forEach((leg, legIndex) => { leg.rotation.x = Math.sin(u.phase + (legIndex % 2 ? Math.PI : 0)) * (walking ? 0.35 : 0.08); });
+    });
+
+    // ---- 集章 ----
+    spots.forEach(s => {
+      const inside = Math.hypot(s.x - player.position.x, s.z - player.position.z) < 1.3; // 站在圓圈裡
+      if (inside && !s.wasIn && s.state !== 'ok' && !UI.open()) UI.quiz(s); // 剛走進來、還沒答對 → 出題
+      s.wasIn = inside;                                          // 要先走出去，才會再出題
+      s.ring.scale.setScalar(s.state === 'ok' ? 1 : 1 + Math.sin(t * 3 + s.id) * 0.08); // 還沒答對的圓圈會呼吸
+    });
+    // ---- 提示角色：靠近就轉過來揮手，下方出現提示卡 ----
+    let nearH = null;
+    HELPERS.forEach(h => {
+      const dx = player.position.x - h.x, dz = player.position.z - h.z, d = Math.hypot(dx, dz);
+      if (d < 2.4) { nearH = h; h.ch.rotation.y += (Math.atan2(dx, dz) - h.ch.rotation.y) * Math.min(1, dt * 6); }
+      if (!h.teacher) h.ch.userData.armL.rotation.z = d < 2.4 ? -2.5 - Math.sin(t * 7) * 0.35 : 0; // 靠近才揮手
+    });
+    UI.near(nearH);
+
+    // ---- 環境動畫 ----
+    waterfallStreams.forEach(stream => {
+      if (stream.mist) {
+        stream.mist.position.y += dt * stream.speed;
+        stream.mist.position.x += Math.sin(t + stream.mist.userData.phase) * dt * 0.12;
+        if (stream.mist.position.y > 3.8) stream.mist.position.y = 0.25;
+      } else {
+        stream.mesh.position.y -= dt * stream.speed;
+        if (stream.mesh.position.y < 0.25 - stream.height / 2) stream.mesh.position.y = 4.4 + stream.height / 2;
+      }
+    });
+    boats.forEach((b, i) => { b.position.y = -1 + Math.sin(t * 1.5 + i) * 0.06; b.rotation.z = Math.sin(t + i) * 0.04; }); // 船搖晃
+    ripples.forEach(r => { r.position.x += dt * 0.4; if (r.position.x > 45) r.position.x = -45; r.scale.x = 0.7 + 0.3 * Math.sin(t + r.userData.phase); }); // 波紋漂動
+
+    // ---- 攝影機跟隨 ----
+    target.lerp(new THREE.Vector3(player.position.x, 0, player.position.z), 1 - Math.pow(0.02, dt)); // 平滑跟隨
+    const k = 1 - Math.pow(0.004, dt);                           // 平滑程度
+    camYaw += (yawTarget - camYaw) * k; camPitch += (pitchTarget - camPitch) * k; // 角度慢慢靠近目標
+    viewSize += (zoomTarget - viewSize) * k; fitCamera();        // 縮放也慢慢靠近
+    camera.position.set(target.x + CAM_DIST * Math.cos(camPitch) * Math.sin(camYaw), CAM_DIST * Math.sin(camPitch),
+                        target.z + CAM_DIST * Math.cos(camPitch) * Math.cos(camYaw)); // 依角度放攝影機
+    camera.lookAt(target);                                       // 看向玩家
+    sun.position.copy(target).add(new THREE.Vector3(12, 25, 8)); // 陰影範圍跟著玩家
+    sun.target.position.copy(target);
+  }
+
+  // ---------------- 介面 ----------------
+  function pill(x, y, label, num, done) {                        // 白色膠囊標籤：①名稱
+    p.textSize(14); p.textStyle(p.BOLD);
+    const w = p.textWidth(label) + 46, h = 30;                   // 標籤寬高
+    const lx = x - w / 2, ly = y - h;                            // 左上角
+    p.noStroke(); p.fill(0, 0, 0, 40); p.rect(lx + 1, ly + 3, w, h, 15); // 陰影
+    p.fill(255); p.rect(lx, ly, w, h, 15);                       // 白底
+    p.fill(done === 'ok' ? '#5fae6e' : done === 'bad' ? '#d9483b' : hex(C.orange)); p.circle(lx + 16, ly + 15, 22); // 編號圓
+    p.fill(255); p.textAlign(p.CENTER, p.CENTER); p.text(done === 'ok' ? '✓' : done === 'bad' ? '✗' : num, lx + 16, ly + 15.5);
+    p.fill('#33333a'); p.textAlign(p.LEFT, p.CENTER); p.text(label, lx + 32, ly + 15.5); // 名稱
+    p.stroke(255); p.strokeWeight(2); p.line(x, y, x, y + 14); p.noStroke(); // 往下指的細線
+    return { x: lx, y: ly, w, h };
+  }
+  function drawHUD(t) {
+    p.clear();                                                   // 清除（保持透明）
+    labelHits.length = 0;
+    spots.forEach(s => {                                         // 集章點標籤
+      const sc = toScreen(s.x, 2.4, s.z);
+      const r = pill(sc.x, sc.y + Math.sin(t * 2 + s.id) * 3, `第${s.id}題 ${s.name}`, String(s.id), s.state);
+      labelHits.push({ ...r, spot: s });
+    });
+    HELPERS.forEach((h, i) => {                                  // 提示角色頭上的黃色「?」標籤
+      const sc = toScreen(h.x, 2.5, h.z), y = sc.y + Math.sin(t * 3 + i) * 3;
+      p.textSize(13); p.textStyle(p.BOLD);
+      const w = p.textWidth(h.name) + 42, lx = sc.x - w / 2, ly = y - 28;
+      p.noStroke(); p.fill(0, 0, 0, 40); p.rect(lx + 1, ly + 3, w, 28, 14);
+      p.fill('#f2c230'); p.rect(lx, ly, w, 28, 14);
+      p.fill('#26262c'); p.circle(lx + 15, ly + 14, 20); p.fill('#f2c230'); p.textAlign(p.CENTER, p.CENTER); p.text('?', lx + 15, ly + 14.5);
+      p.fill('#26262c'); p.textAlign(p.LEFT, p.CENTER); p.text(h.name, lx + 30, ly + 14.5);
+      p.fill('#f2c230'); p.triangle(sc.x - 6, ly + 27, sc.x + 6, ly + 27, sc.x, ly + 35);
+      labelHits.push({ x: lx, y: ly, w, h: 28, helper: h });
+    });
+
+  }
+
+  p.draw = () => {
+    const dt = Math.min(p.deltaTime / 1000, 0.05);               // 這一幀經過的秒數
+    const t = p.millis() / 1000;                                 // 總時間
+    update(dt, t);                                               // 更新遊戲
+    renderer.render(scene, camera);                              // 畫 3D 場景
+    drawHUD(t);                                                  // 畫介面
+  };
+});
+</script>
+
+</body>
+</html>
